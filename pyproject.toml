@@ -1,0 +1,7 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "e2e: needs the running stack (docker compose up -d --build --wait)",
+    "resilience: stops, starts and scales containers of the running stack",
+]

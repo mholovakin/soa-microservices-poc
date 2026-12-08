@@ -1,0 +1,306 @@
+{
+  "components": {
+    "schemas": {
+      "Error": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "requestId": {
+            "title": "Requestid",
+            "type": "string"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "service",
+          "requestId"
+        ],
+        "title": "Error",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "EvaluateRequest": {
+        "properties": {
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          },
+          "panelId": {
+            "default": "mock-400",
+            "title": "Panelid",
+            "type": "string"
+          },
+          "roof": {
+            "$ref": "#/components/schemas/Roof"
+          },
+          "specificYieldKwhPerKw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "if given, the climate is not requested again",
+            "title": "Specificyieldkwhperkw"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "roof"
+        ],
+        "title": "EvaluateRequest",
+        "type": "object"
+      },
+      "Face": {
+        "properties": {
+          "areaM2": {
+            "title": "Aream2",
+            "type": "number"
+          },
+          "azimuthDeg": {
+            "title": "Azimuthdeg",
+            "type": "number"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "pitchDeg": {
+            "title": "Pitchdeg",
+            "type": "number"
+          },
+          "usableAreaM2": {
+            "title": "Usableaream2",
+            "type": "number"
+          }
+        },
+        "required": [
+          "index",
+          "areaM2",
+          "usableAreaM2",
+          "pitchDeg",
+          "azimuthDeg"
+        ],
+        "title": "Face",
+        "type": "object"
+      },
+      "Meta": {
+        "properties": {
+          "elapsedMs": {
+            "title": "Elapsedms",
+            "type": "number"
+          },
+          "requestId": {
+            "title": "Requestid",
+            "type": "string"
+          },
+          "servedBy": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "service -> instance that answered, along the call chain",
+            "title": "Servedby",
+            "type": "object"
+          }
+        },
+        "required": [
+          "requestId",
+          "servedBy",
+          "elapsedMs"
+        ],
+        "title": "Meta",
+        "type": "object"
+      },
+      "Obstacle": {
+        "properties": {
+          "areaM2": {
+            "title": "Aream2",
+            "type": "number"
+          },
+          "faceIndex": {
+            "title": "Faceindex",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "existing_pv",
+              "user"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "faceIndex",
+          "kind",
+          "areaM2"
+        ],
+        "title": "Obstacle",
+        "type": "object"
+      },
+      "Roof": {
+        "properties": {
+          "faces": {
+            "items": {
+              "$ref": "#/components/schemas/Face"
+            },
+            "title": "Faces",
+            "type": "array"
+          },
+          "obstacles": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Obstacle"
+            },
+            "title": "Obstacles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "faces"
+        ],
+        "title": "Roof",
+        "type": "object"
+      },
+      "SolarResult": {
+        "properties": {
+          "capacityKw": {
+            "title": "Capacitykw",
+            "type": "number"
+          },
+          "energyRangeKwh": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Energyrangekwh",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "mock": {
+            "default": true,
+            "title": "Mock",
+            "type": "boolean"
+          },
+          "panelId": {
+            "title": "Panelid",
+            "type": "string"
+          },
+          "panelsCount": {
+            "title": "Panelscount",
+            "type": "integer"
+          },
+          "specificYieldKwhPerKw": {
+            "title": "Specificyieldkwhperkw",
+            "type": "number"
+          },
+          "yearlyEnergyKwh": {
+            "title": "Yearlyenergykwh",
+            "type": "number"
+          }
+        },
+        "required": [
+          "panelId",
+          "panelsCount",
+          "capacityKw",
+          "yearlyEnergyKwh",
+          "energyRangeKwh",
+          "specificYieldKwhPerKw",
+          "meta"
+        ],
+        "title": "SolarResult",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Panel layout and yearly energy for a roof. All numbers are mocks.",
+    "title": "solar-service",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/solar/evaluate": {
+      "post": {
+        "operationId": "evaluate_solar_evaluate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolarResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Evaluate"
+      }
+    }
+  }
+}

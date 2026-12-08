@@ -1,0 +1,103 @@
+name: soa-poc
+
+# Every application container: the same image, the network "mesh", a health check on /health.
+# Services find each other by the service name through the DNS of the network; only the gateway has a port
+# on the host, so any other service can be scaled:  docker compose up -d --wait --scale solar-service=3
+x-app: &app
+  build: .
+  image: soa-poc:local
+  init: true
+  stop_grace_period: 3s
+  networks: [mesh]
+  # A name with no running instance is a failed DNS query. By default the resolver waits and retries
+  # (8 s on Docker Desktop); with these options the caller learns it in about 1 s.
+  dns_opt: ["timeout:1", "attempts:1"]
+  depends_on:
+    redis:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+    interval: 5s
+    timeout: 3s
+    retries: 5
+    start_period: 10s
+    start_interval: 1s
+
+services:
+  api-gateway:
+    <<: *app
+    command: uvicorn poc.services.gateway:app
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8080}:8000"]
+    environment:
+      SERVICE_NAME: api-gateway
+      STATE_URL: redis://redis:6379/1
+      API_KEYS: ${API_KEYS:-demo-key:5000,limited-key:3}
+      QUOTA_WINDOW_S: ${QUOTA_WINDOW_S:-60}
+
+  insights-api:
+    <<: *app
+    command: uvicorn poc.services.insights:app
+    environment:
+      SERVICE_NAME: insights-api
+      STATE_URL: redis://redis:6379/2
+      BUS_URL: redis://redis:6379/0
+
+  roof-service:
+    <<: *app
+    command: uvicorn poc.services.roof:app
+    environment:
+      SERVICE_NAME: roof-service
+
+  solar-service:
+    <<: *app
+    command: uvicorn poc.services.solar:app
+    environment:
+      SERVICE_NAME: solar-service
+
+  geodata-service:
+    <<: *app
+    command: uvicorn poc.services.geodata:app
+    environment:
+      SERVICE_NAME: geodata-service
+
+  pv-detect-api:
+    <<: *app
+    command: uvicorn poc.services.pv_detect:app
+    environment:
+      SERVICE_NAME: pv-detect-api
+      STATE_URL: redis://redis:6379/3
+      BUS_URL: redis://redis:6379/0
+
+  pv-detect-worker:
+    <<: *app
+    command: python -m poc.services.pv_worker
+    healthcheck:
+      disable: true
+    environment:
+      SERVICE_NAME: pv-detect-worker
+      STATE_URL: redis://redis:6379/3
+      BUS_URL: redis://redis:6379/0
+      PV_WORK_SECONDS: ${PV_WORK_SECONDS:-1.0}
+
+  # Message bus (db 0) and the stores of three services (db 1-3). Nothing is kept on disk.
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: [mesh]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  # docker compose run --rm spec-export   -> writes spec/ from the code
+  spec-export:
+    build: .
+    image: soa-poc:local
+    profiles: [tools]
+    network_mode: none
+    command: python -m poc.export_specs
+    volumes: ["./spec:/app/spec"]
+
+networks:
+  mesh:
