@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сонячний потенціал даху – демо</title>
+<style>
+  :root { --bg: #eef1f5; --card: #fff; --line: #dfe4ea; --text: #17202e; --muted: #64748b; --ink: #0f1b2d;
+          --sun: #f59e0b; --accent: #2563eb; --ok: #16a34a; --bad: #dc2626; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; gap: 14px; align-items: center; padding: 14px 28px; background: var(--ink); color: #fff; }
+  header svg { width: 30px; height: 30px; flex: none; }
+  h1 { font-size: 19px; margin: 0; font-weight: 600; }
+  header span { color: #a8b3c4; font-size: 13px; }
+  h2 { font-size: 12px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr); gap: 18px; padding: 18px 28px 28px;
+         max-width: 1500px; margin: 0 auto; align-items: start; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 18px;
+            box-shadow: 0 1px 2px rgba(15, 27, 45, .05); }
+  .photo { padding: 0; overflow: hidden; }
+  #map { display: block; width: 100%; cursor: crosshair; background: #223; }
+  .b { fill: transparent; stroke: rgba(255, 255, 255, .75); stroke-width: 1.5; vector-effect: non-scaling-stroke;
+       cursor: pointer; transition: fill .15s; }
+  .b:hover { fill: rgba(245, 158, 11, .28); stroke: #fbbf24; stroke-width: 3; }
+  .b.pending { stroke: #fbbf24; stroke-width: 3; stroke-dasharray: 7 5; animation: march 1s linear infinite; }
+  .b.detected { stroke: #4ade80; stroke-width: 3; } .b.none { stroke: #fff; stroke-width: 3; }
+  .b.unchecked { stroke: #f87171; stroke-width: 3; }
+  .b.sel { fill: rgba(245, 158, 11, .34); }
+  @keyframes march { to { stroke-dashoffset: -12; } }
+  #pin circle { fill: var(--bad); stroke: #fff; stroke-width: 3; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 18px 12px; font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } .two section { margin: 0; }
+  @media (max-width: 700px) { .two { grid-template-columns: 1fr; } }
+  button, select { font: inherit; padding: 4px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--accent); color: var(--accent); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .chip { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; margin: 0 6px 6px 0; background: #f8fafc; }
+  .chip.pending { color: #b45309; border-color: #fbbf24; background: #fffbeb; }
+  .chip.detected, .chip.none { color: #15803d; border-color: #86efac; background: #f0fdf4; }
+  .chip.unchecked, .chip.error { color: var(--bad); border-color: #fca5a5; background: #fef2f2; }
+  .big { font-size: 34px; font-weight: 700; line-height: 1.15; color: var(--ink); } .big small { font-size: 16px; font-weight: 500; color: var(--muted); }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .kpis div { background: #f8fafc; border-radius: 8px; padding: 8px 10px; } .kpis b { display: block; font-size: 18px; }
+  .face { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; margin-bottom: 10px; }
+  .bar { grid-column: 1 / -1; height: 8px; background: #e8ecf1; border-radius: 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #fbbf24, var(--sun)); }
+  pre { margin: 0; font: 12.5px/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; color: #475569; }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 32 32" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="16" r="6" fill="#fbbf24"/>
+    <path d="M16 2v4M16 26v4M2 16h4M26 16h4M6 6l3 3M23 23l3 3M26 6l-3 3M9 23l-3 3"/></svg>
+  <h1>Сонячний потенціал даху</h1>
+  <span>демо-клієнт прототипу мікросервісної системи · усі числа й результати перевірки – заглушки</span>
+</header>
+<main>
+  <div>
+    <section class="photo">
+      <svg id="map"></svg>
+      <div class="legend">
+        <span>Клікніть на будинок.</span>
+        <span><i style="border-color: #fbbf24; border-top-style: dashed"></i>перевірка наявних панелей триває</span>
+        <span><i style="border-color: #4ade80"></i>панелі знайдено</span>
+        <span><i style="border-color: #94a3b8"></i>панелей немає</span>
+        <span><i style="border-color: #f87171"></i>не перевірено</span>
+      </div>
+    </section>
+    <div class="two">
+      <section><h2>Виклики API</h2><pre id="log">–</pre></section>
+      <section><h2>Екземпляри сервісів за DNS</h2><pre id="discovery">–</pre></section>
+    </div>
+    <p class="muted">Знімок і контури будівель: відкриті геодані Geobasis NRW, ліцензія dl-de/zero-2-0. Розрахунок і перевірка
+      наявних панелей не пов’язані зі знімком: сервіси повертають вигадані числа.
+      <button onclick="request(0, 85, 20.5)">Запит, де фонова перевірка не вдасться</button></p>
+  </div>
+  <div id="result"><section class="muted">Клік на будинку надсилає <code>GET /v1/insights</code>: оркестратор по черзі викликає сервіси
+    даху й розрахунку. Перевірка наявних панелей іде у фоні через чергу подій – контур будинку блимає, доки воркер
+    не закінчить, а потім розкладка перераховується сама. Клік повз будинок показує, як помилка найглибшого сервісу
+    доходить до клієнта.</section></div>
+</main>
+<script>
+const KEY = "demo-key", $ = (id) => document.getElementById(id), fmt = (n) => n.toLocaleString("uk-UA");
+const WORD = { pending: "перевірка триває…", detected: "знайдено", none: "панелей немає", unchecked: "не перевірено" };
+let selected = 0, current = null, lines = [];
+
+// ---- the map: a real orthophoto with building outlines; every building has made-up coordinates for the mock API
+fetch("scene.json").then((r) => r.json()).then((scene) => {
+  $("map").setAttribute("viewBox", `0 0 ${scene.width} ${scene.height}`);
+  $("map").innerHTML = `<image href="${scene.image}" width="${scene.width}" height="${scene.height}"/>` +
+    scene.buildings.map((b) => `<polygon class="b" id="b${b.id}" data-id="${b.id}" points="${b.outline.join(" ")}"><title>Будинок ${b.id}</title></polygon>`).join("") +
+    `<g id="pin" visibility="hidden"><circle r="10"/></g>`;
+  const start = new URLSearchParams(location.search).get("b");
+  if (start) choose(+start);
+});
+$("map").addEventListener("click", (e) => {
+  const id = +(e.target.dataset.id || 0), at = new DOMPoint(e.clientX, e.clientY).matrixTransform($("map").getScreenCTM().inverse());
+  $("pin").setAttribute("transform", `translate(${at.x} ${at.y})`);
+  $("pin").setAttribute("visibility", id ? "hidden" : "visible");
+  id ? choose(id) : request(0, -85, 20.5);                            // outside a building: the mock answers 404
+});
+function choose(id) { request(id, 10 + id * 0.5, [20.5, 21.5, 22.5][id % 3]); }
+function mark(id, status) { if (id) $("b" + id).setAttribute("class", `b ${status}` + (id === selected ? " sel" : "")); }
+
+async function api(method, path, body, quiet) {
+  const started = performance.now();
+  const reply = await fetch(path, { method, body: body && JSON.stringify(body),
+                                    headers: { "X-API-Key": KEY, "Content-Type": "application/json" } });
+  const data = await reply.json();
+  if (!quiet || !reply.ok) note(`${method} ${path.split("?")[0]} → ${reply.status}  ${Math.round(performance.now() - started)} мс`);
+  if (!reply.ok) throw data.error || { code: reply.status, message: "помилка запиту", service: "?" };
+  return data;
+}
+function note(text) { lines = [text, ...lines].slice(0, 9); $("log").textContent = lines.join("\n"); }
+
+// ---- process 1: one click = one request; the answer does not wait for the detection
+async function request(id, lat, lon) {
+  document.querySelectorAll(".b.sel").forEach((el) => el.classList.remove("sel"));
+  selected = id;
+  if (id) $("b" + id).classList.add("sel");
+  try {
+    const data = await api("GET", `/v1/insights?lat=${lat}&lon=${lon}`);
+    if (selected === id) render(current = { id, ...data });
+    mark(id, data.existingPv.status);
+    if (data.existingPv.status === "pending") follow(id, data.existingPv.jobId);
+  } catch (error) { if (selected === id) fail(error); }
+  api("GET", "/v1/system/discovery", null, true).then((found) => $("discovery").textContent =
+    Object.entries(found).map(([name, ips]) => `${name.padEnd(16)} ${ips.length} × ${ips.join(", ")}`).join("\n")).catch(() => {});
+}
+
+// ---- process 3: follow the background job of a building, even after another building is chosen
+async function follow(id, jobId) {
+  for (let last = "", tries = 0; tries < 200; tries++) {
+    const job = await api("GET", `/v1/jobs/${jobId}`, null, true).catch(() => null);
+    if (job && job.status !== last) note(`будинок ${id || "–"}: завдання ${last = job.status}` + (job.worker ? `, воркер ${job.worker}` : ""));
+    if (job && job.applied) {
+      const after = await api("POST", "/v1/layout", { buildingId: job.buildingId }, selected !== id).catch(() => null);
+      if (after) mark(id, after.existingPv.status);
+      if (after && selected === id) render(current = { id, ...after });
+      return;
+    }
+    await new Promise((done) => setTimeout(done, 300));
+  }
+}
+
+// ---- process 2: recalculation after an edit
+async function relayout(edit) {
+  const id = current.id;
+  try { const data = await api("POST", "/v1/layout", { buildingId: current.buildingId, ...edit });
+        if (selected === id) render(current = { id, ...data }); } catch (error) { fail(error); }
+}
+
+function render(d) {
+  const { roof, solar, existingPv: pv, meta } = d;
+  $("result").innerHTML = `
+    <section><h2>${d.id ? "Будинок " + d.id : "Тестовий запит"} · ${d.buildingId} · версія ${d.revision}</h2>
+      <div class="big">${fmt(solar.yearlyEnergyKwh)} <small>кВт·год на рік</small></div>
+      <div class="muted">інтервал оцінки: від ${fmt(solar.energyRangeKwh[0])} до ${fmt(solar.energyRangeKwh[1])}</div>
+      <div class="kpis"><div><b>${solar.panelsCount}</b>панелей</div><div><b>${fmt(solar.capacityKw)} кВт</b>потужність</div>
+        <div><b>${fmt(solar.specificYieldKwhPerKw)}</b>кВт·год/кВт</div></div>
+      <div class="row">Панель <select onchange="relayout({ panelId: this.value })">${["mock-400", "mock-450"].map((p) =>
+        `<option${p === solar.panelId ? " selected" : ""}>${p}</option>`).join("")}</select>
+        <span class="chip ${pv.status}">наявні панелі: ${WORD[pv.status]}${pv.status === "detected" ? " " + pv.modulesCount : ""}</span></div></section>
+    <section><h2>Скати даху</h2>${roof.faces.map((f) => `<div class="face">
+        <span>Скат ${f.index + 1}: <b>${fmt(f.usableAreaM2)}</b> з ${fmt(f.areaM2)} м² · нахил ${f.pitchDeg}° · азимут ${f.azimuthDeg}°</span>
+        <button onclick="relayout({ addObstacles: [{ faceIndex: ${f.index}, areaM2: 5 }] })">+ перешкода 5 м²</button>
+        <div class="bar"><i style="width: ${100 * f.usableAreaM2 / f.areaM2}%"></i></div></div>`).join("")}
+      <div class="muted">Перешкоди: ${roof.obstacles.map((o) => `скат ${o.faceIndex + 1} – ${o.areaM2} м² (${o.kind === "user" ? "правка" : "наявні панелі"})`).join("; ") || "немає"}</div></section>
+    <section><h2>Хто обслужив запит ${meta.requestId} · ${fmt(meta.elapsedMs)} мс</h2>
+      ${Object.entries(meta.servedBy).map(([name, host]) => `<span class="chip">${name} <span class="muted">@ ${host}</span></span>`).join("")}</section>`;
+}
+function fail(error) {
+  $("result").innerHTML = `<section><h2>Запит не виконано</h2><span class="chip error">${error.code}</span>
+    <div>${error.message}</div><div class="muted">відповів сервіс: ${error.service}</div></section>`;
+}
+</script>
+</body>
+</html>

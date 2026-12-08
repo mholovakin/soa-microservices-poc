@@ -31,6 +31,7 @@ def test_health_and_discovery(api):
 def test_web_client(api):
     """The page is served, and its calls reach the gateway through the same origin."""
     assert "<title>" in httpx.get(WEB_URL).text
+    assert len(httpx.get(f"{WEB_URL}/scene.json").json()["buildings"]) > 10
     assert httpx.get(f"{WEB_URL}/v1/system/discovery").status_code == 401
     assert httpx.get(f"{WEB_URL}/v1/system/discovery", headers={"X-API-Key": API_KEY}).status_code == 200
 

@@ -79,13 +79,13 @@ services:
       BUS_URL: redis://redis:6379/0
       PV_WORK_SECONDS: ${PV_WORK_SECONDS:-1.0}
 
-  # The web client: a static page behind nginx, which passes /v1/ to the gateway.
+  # The web client: a static page with one aerial picture behind nginx, which passes /v1/ to the gateway.
   web:
     image: nginx:1.28-alpine
     networks: [mesh]
     ports: ["127.0.0.1:${WEB_PORT:-8081}:80"]
     volumes:
-      - ./web/index.html:/usr/share/nginx/html/index.html:ro
+      - ./web/site:/usr/share/nginx/html:ro
       - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       api-gateway:
