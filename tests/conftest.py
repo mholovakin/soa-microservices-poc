@@ -11,6 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8080")
 API_KEY = os.getenv("API_KEY", "demo-key")
+WEB_URL = os.getenv("WEB_URL", "http://127.0.0.1:8081")
 
 
 @pytest.fixture(scope="session")

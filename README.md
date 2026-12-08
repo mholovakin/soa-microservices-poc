@@ -11,7 +11,7 @@
 
 ```mermaid
 flowchart LR
-    client["клієнт"] -->|"REST, X-API-Key"| gw["api-gateway"]
+    web["web<br/>сторінка-демо"] -->|"REST, X-API-Key"| gw["api-gateway"]
     gw --> ins["insights-api<br/>оркестратор"]
     ins --> roof["roof-service"]
     ins --> solar["solar-service"]
@@ -40,7 +40,8 @@ flowchart LR
 docker compose up -d --build --wait
 ```
 
-Назовні відкрито лише шлюз: <http://127.0.0.1:8080/docs> (Swagger UI, ключ `demo-key`).
+Назовні відкрито вебклієнт <http://127.0.0.1:8081> (клік на умовній карті запускає всі три процеси) і шлюз
+<http://127.0.0.1:8080/docs> (Swagger UI, ключ `demo-key`). Решта сервісів доступна лише всередині мережі Docker.
 
 ```bash
 # процес 1: оцінка даху; у відповіді existingPv.status = "pending" і jobId
@@ -66,7 +67,7 @@ curl -H "X-API-Key: demo-key" "http://127.0.0.1:8080/v1/system/discovery"
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt   # Windows: .venv\Scripts\pip
-.venv/bin/python -m pytest -v                # 5 модульних, 10 наскрізних, 5 на масштабування й відмови
+.venv/bin/python -m pytest -v                # 5 модульних, 11 наскрізних, 5 на масштабування й відмови
 .venv/bin/python scripts/measure.py          # час відповіді процесів
 docker compose run --rm spec-export          # оновити spec/ після зміни контрактів
 docker compose down -v --rmi local           # прибрати все
@@ -77,6 +78,7 @@ docker compose down -v --rmi local           # прибрати все
 ## Спрощення
 
 - Один образ для всіх сервісів (команда запуску обирає сервіс); у реальній системі кожен сервіс має свій образ.
+- Вебклієнт – одна статична сторінка за nginx без карти й знімків: координати обираються на умовній сітці.
 - Redis виконує дві ролі: шина подій (db 0) і сховища трьох сервісів (db 1–3, у кожного свого власника).
 - Ключі API задано змінною середовища; немає TLS, метрик, черги невдалих повідомлень і збереження даних на диск.
 - Растри не передаються: сервіси обмінюються лише посиланням `imageRef`.

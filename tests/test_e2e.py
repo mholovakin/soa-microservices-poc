@@ -5,7 +5,7 @@ import uuid
 import httpx
 import pytest
 
-from conftest import BASE_URL, compose, point, wait_for
+from conftest import API_KEY, BASE_URL, WEB_URL, compose, point, wait_for
 
 pytestmark = pytest.mark.e2e
 ONLINE = {"api-gateway", "insights-api", "roof-service", "solar-service", "geodata-service", "pv-detect-api"}
@@ -26,6 +26,13 @@ def test_health_and_discovery(api):
     found = api.get("/v1/system/discovery").json()
     assert set(found) == ONLINE - {"api-gateway"}
     assert all(len(addresses) == 1 for addresses in found.values())
+
+
+def test_web_client(api):
+    """The page is served, and its calls reach the gateway through the same origin."""
+    assert "<title>" in httpx.get(WEB_URL).text
+    assert httpx.get(f"{WEB_URL}/v1/system/discovery").status_code == 401
+    assert httpx.get(f"{WEB_URL}/v1/system/discovery", headers={"X-API-Key": API_KEY}).status_code == 200
 
 
 def test_auth_required():
