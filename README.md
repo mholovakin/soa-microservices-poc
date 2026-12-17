@@ -61,7 +61,8 @@ docker compose up -d --wait --no-recreate --scale solar-service=3
 curl -H "X-API-Key: demo-key" "http://127.0.0.1:8080/v1/system/discovery"
 ```
 
-Поле `meta.servedBy` у кожній відповіді показує, які екземпляри її обслужили. Журнали всіх сервісів мають
+Поле `meta.servedBy` у кожній відповіді показує, які екземпляри її обслужили, а `meta.calls` – дерево викликів
+між сервісами з кодами й часом (вебклієнт малює його в блоці «Хто кого викликав»). Журнали всіх сервісів мають
 спільний `requestId`: `docker compose logs | grep <requestId>`.
 
 ## Тести

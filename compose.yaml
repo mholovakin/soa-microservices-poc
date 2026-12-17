@@ -78,6 +78,7 @@ services:
       STATE_URL: redis://redis:6379/3
       BUS_URL: redis://redis:6379/0
       PV_WORK_SECONDS: ${PV_WORK_SECONDS:-1.0}
+      PV_RESULT_TTL_S: ${PV_RESULT_TTL_S:-60}    # a result is kept for a minute, so a demo click starts a job again
 
   # The web client: a static page with one aerial picture behind nginx, which passes /v1/ to the gateway.
   web:

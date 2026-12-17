@@ -13,6 +13,7 @@ from poc.shared.common import HOST, log
 from poc.shared.events import Envelope
 
 WORK_SECONDS = float(os.getenv("PV_WORK_SECONDS", "1.0"))
+RESULT_TTL_S = int(os.getenv("PV_RESULT_TTL_S", "60"))      # then the building is checked again
 
 
 def handle(event: Envelope) -> None:
@@ -31,7 +32,7 @@ def handle(event: Envelope) -> None:
         publish(bus, "pv.detect.failed", {**ids, "reason": str(e)}, event.request_id)
     else:
         result = {"buildingId": job["buildingId"], "modulesCount": count, "modulesAreaM2": area, "mock": True}
-        state.set(f"pv:detection:{job['buildingId']}", json.dumps(result))
+        state.set(f"pv:detection:{job['buildingId']}", json.dumps(result), ex=RESULT_TTL_S)
         save_job(advance(job, "completed"))
         outcome = {**ids, "modules_count": count, "modules_area_m2": area, "worker": HOST}
         publish(bus, "pv.detect.completed", outcome, event.request_id)

@@ -64,6 +64,13 @@ def test_insights_happy_path(api):
     assert low < body["solar"]["yearlyEnergyKwh"] < high
     assert body["existingPv"]["status"] == "pending" and body["existingPv"]["jobId"]
     assert set(body["meta"]["servedBy"]) == ONLINE
+    # the call tree: gateway -> orchestrator -> roof (geodata, pv-detect: not checked yet, start a job), then solar (geodata)
+    [orchestrator] = body["meta"]["calls"]
+    roof, solar = orchestrator["calls"]
+    assert (orchestrator["service"], roof["service"], solar["service"]) == ("insights-api", "roof-service", "solar-service")
+    assert [(c["service"], c["status"]) for c in roof["calls"]] == [
+        ("geodata-service", 200), ("pv-detect-api", 404), ("pv-detect-api", 202)]
+    assert [c["path"] for c in solar["calls"]] == ["/climate"] and all(c["instance"] for c in roof["calls"])
 
 
 def test_not_a_building_404(api):

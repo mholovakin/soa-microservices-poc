@@ -1,6 +1,54 @@
 {
   "components": {
     "schemas": {
+      "Call": {
+        "description": "One service call made while answering, with the calls it caused in turn.",
+        "properties": {
+          "calls": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Call"
+            },
+            "title": "Calls",
+            "type": "array"
+          },
+          "instance": {
+            "description": "the instance that answered; empty if none was reached",
+            "title": "Instance",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "ms": {
+            "title": "Ms",
+            "type": "number"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "service",
+          "instance",
+          "method",
+          "path",
+          "status",
+          "ms"
+        ],
+        "title": "Call",
+        "type": "object"
+      },
       "Detection": {
         "properties": {
           "buildingId": {
@@ -196,6 +244,15 @@
       },
       "Meta": {
         "properties": {
+          "calls": {
+            "default": [],
+            "description": "the service calls of this request as a tree",
+            "items": {
+              "$ref": "#/components/schemas/Call"
+            },
+            "title": "Calls",
+            "type": "array"
+          },
           "elapsedMs": {
             "title": "Elapsedms",
             "type": "number"

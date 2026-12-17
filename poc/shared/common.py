@@ -20,6 +20,7 @@ HTTP_TIMEOUT_S = float(os.getenv("HTTP_TIMEOUT_S", "2.0"))
 request_id: ContextVar[str] = ContextVar("request_id", default="-")
 served_by: ContextVar[dict] = ContextVar("served_by")     # {service: instance} collected along the call chain
 started: ContextVar[float] = ContextVar("started")
+calls: ContextVar[list] = ContextVar("calls")           # calls this instance made, each with the calls it caused
 
 
 def now() -> str:
@@ -36,13 +37,15 @@ def begin(rid: str | None = None) -> str:
     rid = rid or uuid.uuid4().hex[:12]
     request_id.set(rid)
     served_by.set({NAME: HOST})
+    calls.set([])
     started.set(time.perf_counter())
     return rid
 
 
 def meta() -> dict:
     elapsed = round((time.perf_counter() - started.get()) * 1000, 1)
-    return {"requestId": request_id.get(), "servedBy": dict(served_by.get()), "elapsedMs": elapsed}
+    return {"requestId": request_id.get(), "servedBy": dict(served_by.get()), "elapsedMs": elapsed,
+            "calls": list(calls.get([]))}
 
 
 class ApiError(Exception):

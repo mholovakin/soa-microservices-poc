@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import itertools
 import socket
+import time
 from collections import defaultdict
 
 import httpx
 
-from .common import HTTP_TIMEOUT_S, PORT, ApiError, request_id, served_by
+from .common import HTTP_TIMEOUT_S, PORT, ApiError, calls, request_id, served_by
 
 SERVICES = ("insights-api", "roof-service", "solar-service", "geodata-service", "pv-detect-api")
 _turn = defaultdict(itertools.count)
@@ -29,10 +30,19 @@ def resolve(service: str) -> list[str]:
 
 
 def call(service: str, method: str, path: str, timeout: float | None = None, **kwargs) -> dict:
-    """Call an instance of `service`; return the JSON body or raise ApiError."""
+    """Call an instance of `service`; return the JSON body or raise ApiError. Every call, failed ones too,
+    is recorded in meta.calls of the caller together with the calls the callee made."""
+    began = time.perf_counter()
+
+    def record(status: int, instance: str = "", body: dict | None = None) -> None:
+        calls.get([]).append({"service": service, "instance": instance, "method": method, "path": path, "status": status,
+                              "ms": round((time.perf_counter() - began) * 1000, 1),
+                              "calls": ((body or {}).get("meta") or {}).get("calls", [])})
+
     down = ApiError(503, "dependency_unavailable", f"{service} is unavailable", service)
     addresses = resolve(service)
     if not addresses:
+        record(503)
         raise down
     first = next(_turn[service])
     for attempt in range(min(2, len(addresses))):           # one retry, on another instance
@@ -44,10 +54,13 @@ def call(service: str, method: str, path: str, timeout: float | None = None, **k
         except (httpx.ConnectError, httpx.ConnectTimeout):
             continue
         except httpx.TransportError:
+            record(503)
             raise down from None
     else:
+        record(503)
         raise down
     body = reply.json()
+    record(reply.status_code, reply.headers.get("x-served-by", "").partition("@")[2], body)
     if reply.status_code >= 400:                            # pass the error of the dependency on as it is
         error = body.get("error", {})
         raise ApiError(reply.status_code, error.get("code", "error"), error.get("message", ""), error.get("service", service))

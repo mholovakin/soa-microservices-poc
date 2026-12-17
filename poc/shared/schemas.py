@@ -14,10 +14,22 @@ JOB_TRANSITIONS: dict[str, set[str]] = {
 }
 
 
+class Call(BaseModel):
+    """One service call made while answering, with the calls it caused in turn."""
+    service: str
+    instance: str = Field(description="the instance that answered; empty if none was reached")
+    method: str
+    path: str
+    status: int
+    ms: float
+    calls: list["Call"] = []
+
+
 class Meta(BaseModel):
     requestId: str
     servedBy: dict[str, str] = Field(description="service -> instance that answered, along the call chain")
     elapsedMs: float
+    calls: list[Call] = Field(default=[], description="the service calls of this request as a tree")
 
 
 class Reply(BaseModel):

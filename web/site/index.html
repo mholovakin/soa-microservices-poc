@@ -48,6 +48,34 @@
   .face { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; margin-bottom: 10px; }
   .bar { grid-column: 1 / -1; height: 8px; background: #e8ecf1; border-radius: 4px; overflow: hidden; }
   .bar i { display: block; height: 100%; background: linear-gradient(90deg, #fbbf24, var(--sun)); }
+  /* the call tree (orchestration) and the event steps (choreography) */
+  .lead { margin: -4px 0 12px; font-size: 13.5px; color: var(--muted); }
+  .call { display: grid; grid-template-columns: 22px auto 1fr auto auto; gap: 4px 10px; align-items: center;
+          padding: 6px 0; border-top: 1px solid #eef1f5; font-size: 14px; }
+  .call:first-of-type { border-top: 0; }
+  .n { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px;
+       display: grid; place-items: center; font-weight: 600; }
+  .who { white-space: nowrap; } .who i { font-style: normal; color: var(--muted); font-size: 12px; }
+  .svc { display: inline-block; padding: 1px 9px; border-radius: 6px; font-weight: 600; font-size: 13px; color: #fff; }
+  .what code { font: 12.5px ui-monospace, Consolas, monospace; color: #475569; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+  .what div { font-size: 13px; color: var(--muted); }
+  .code { font: 600 12.5px ui-monospace, Consolas, monospace; padding: 1px 7px; border-radius: 6px; }
+  .code.ok { color: #15803d; background: #f0fdf4; } .code.warn { color: #b45309; background: #fffbeb; }
+  .code.bad { color: var(--bad); background: #fef2f2; }
+  .ms { color: var(--muted); font-size: 13px; text-align: right; min-width: 52px; }
+  .tag { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 6px; font-size: 12px; background: #ecfdf5; color: #047857; border: 1px dashed #34d399; }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li { position: relative; padding: 6px 0 10px 34px; color: #94a3b8; font-size: 14px; }
+  .steps li::before { counter-increment: s; content: counter(s); position: absolute; left: 0; top: 6px; width: 22px; height: 22px;
+                      border-radius: 50%; background: #e2e8f0; color: #fff; font-size: 12px; font-weight: 600; display: grid; place-items: center; }
+  .steps li::after { content: ""; position: absolute; left: 10.5px; top: 30px; bottom: -4px; border-left: 2px solid #e2e8f0; }
+  .steps li:last-child::after { display: none; }
+  .steps li.done { color: var(--text); } .steps li.done::before { background: var(--ok); }
+  .steps li.now { color: var(--text); } .steps li.now::before { background: var(--sun); animation: pulse 1s ease-in-out infinite; }
+  .steps li.bad::before { background: var(--bad); }
+  .steps small { display: block; color: var(--muted); font-size: 12.5px; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .event { font: 12.5px ui-monospace, Consolas, monospace; background: #ecfdf5; color: #047857; padding: 1px 6px; border-radius: 4px; }
   pre { margin: 0; font: 12.5px/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; color: #475569; }
 </style>
 </head>
@@ -70,8 +98,16 @@
         <span><i style="border-color: #f87171"></i>не перевірено</span>
       </div>
     </section>
+    <section><h2>1 · Хто кого викликав · оркестрація</h2>
+      <p class="lead">Синхронні виклики REST: кожен сервіс чекає на відповідь того, кого викликав. Рядки йдуть у порядку
+        виконання, відступ показує, хто зробив виклик. Після <b>@</b> – екземпляр (контейнер), який знайшов DNS.</p>
+      <div id="calls" class="muted">Клікніть на будинок.</div></section>
+    <section><h2>2 · Фонова перевірка наявних панелей · хореографія</h2>
+      <p class="lead">Ніхто нікого не викликає: сервіси лише публікують події в чергу (Redis Streams) і слухають ті, що їм
+        потрібні. Відповідь на клік не чекає на ці кроки.</p>
+      <div id="flow" class="muted">Клікніть на будинок.</div></section>
     <div class="two">
-      <section><h2>Виклики API</h2><pre id="log">–</pre></section>
+      <section><h2>Запити браузера до шлюзу</h2><pre id="log">–</pre></section>
       <section><h2>Екземпляри сервісів за DNS</h2><pre id="discovery">–</pre></section>
     </div>
     <p class="muted">Знімок і контури будівель: відкриті геодані Geobasis NRW, ліцензія dl-de/zero-2-0. Розрахунок і перевірка
@@ -87,6 +123,67 @@
 const KEY = "demo-key", $ = (id) => document.getElementById(id), fmt = (n) => n.toLocaleString("uk-UA");
 const WORD = { pending: "перевірка триває…", detected: "знайдено", none: "панелей немає", unchecked: "не перевірено" };
 let selected = 0, current = null, lines = [];
+const jobs = {};                 // building id -> what is known about its background job
+const COLOR = { "api-gateway": "#475569", "insights-api": "#7c3aed", "roof-service": "#d97706", "solar-service": "#ea580c",
+                "geodata-service": "#0d9488", "pv-detect-api": "#16a34a", "pv-detect-worker": "#15803d" };
+const pill = (name) => `<span class="svc" style="background: ${COLOR[name] || "#334155"}">${name}</span>`;
+
+// what each call means, for the people watching the demo
+function explain(c) {
+  const p = c.path;
+  if (c.status === 503 && !c.instance) return "немає жодного екземпляра – відповідь піде без цієї частини";
+  if (c.service === "api-gateway") return "шлюз: перевіряє ключ API і квоту, передає запит оркестратору";
+  if (p.startsWith("/v1/insights")) return "оркестратор веде процес «оцінка даху»: спершу дах, потім розрахунок";
+  if (p.startsWith("/v1/layout")) return "оркестратор веде процес «перерахунок після правки»";
+  if (p.startsWith("/v1/jobs")) return "стан фонового завдання";
+  if (p === "/roofs/analyse") return "визначити скати й перешкоди даху";
+  if (p === "/roofs/obstacles") return "додати перешкоду на скат";
+  if (p === "/buildings/closest") return c.status === 404 ? "під точкою немає будівлі" : "знайти будівлю під кліком";
+  if (p === "/climate") return "кліматичні дані: скільки енергії дає 1 кВт панелей";
+  if (p.startsWith("/detections/")) return c.status === 404 ? "чи вже шукали панелі на цьому будинку? – ще ні" : "панелі на будинку вже шукали – результат готовий";
+  if (p === "/detections") return "поставити фонове завдання пошуку панелей";
+  if (p === "/solar/evaluate") return "розкласти панелі й порахувати виробіток за рік";
+  return "";
+}
+function callRows(c, depth, counter) {
+  const code = c.status < 300 ? "ok" : c.status === 404 ? "warn" : "bad";
+  const tag = c.path === "/detections" && c.status === 202 ? `<span class="tag">→ подія в чергу, див. блок 2</span>` : "";
+  const row = `<div class="call"><span class="n">${++counter.n}</span>
+      <span class="who" style="padding-left: ${depth * 22}px">${depth ? "└ " : ""}${pill(c.service)} <i>${c.instance ? "@ " + c.instance : "не знайдено"}</i></span>
+      <span class="what"><code>${c.method} ${c.path}</code>${tag}<div>${explain(c)}</div></span>
+      <span class="code ${code}">${c.status}</span><span class="ms">${fmt(c.ms)} мс</span></div>`;
+  return row + (c.calls || []).map((child) => callRows(child, depth + 1, counter)).join("");
+}
+function drawCalls(method, path, status, ms, meta) {
+  const root = { service: "api-gateway", instance: meta.servedBy["api-gateway"], method, path, status, ms, calls: meta.calls };
+  $("calls").className = "";
+  $("calls").innerHTML = `<div class="muted" style="margin-bottom: 4px">браузер → шлюз · requestId <b>${meta.requestId}</b>
+    · ${Object.keys(meta.servedBy).length} сервісів</div>` + callRows(root, 0, { n: 0 });
+}
+
+// the steps of process 3; jobs[id].stage is the step in progress: earlier steps are done, 6 = all done
+function drawFlow() {
+  const j = jobs[selected];
+  if (!j) return;
+  $("flow").className = "";
+  if (j.start === "unchecked") { $("flow").innerHTML = `<b>pv-detect-api недоступний</b> – фонову перевірку не запущено.
+      Відповідь на клік однаково прийшла, з позначкою «не перевірено» (червоний контур).`; return; }
+  if (j.start !== "pending") { $("flow").innerHTML = `Цей будинок уже перевіряли раніше: <b>roof-service</b> узяв готовий результат
+      у <b>pv-detect-api</b> (крок «панелі на будинку вже шукали» у блоці 1), тому подій цього разу немає.
+      Щоб побачити хореографію, клікніть на інший будинок.`; return; }
+  const failed = j.status === "failed";
+  const steps = [
+    [pill("pv-detect-api") + ` публікує подію <span class="event">pv.detect.requested</span>`, `завдання ${j.jobId}; відповідь на клік уже пішла`],
+    [pill("pv-detect-worker") + " забирає подію з черги й шукає панелі", j.worker ? `екземпляр воркера @ ${j.worker}` : "кілька воркерів ділять одну чергу"],
+    [pill("pv-detect-worker") + ` публікує подію <span class="event">${failed ? "pv.detect.failed" : "pv.detect.completed"}</span>`,
+     failed ? "перевірка не вдалась" : j.count === undefined ? "" : `знайдено панелей: ${j.count}`],
+    [pill("insights-api") + " слухає цю подію й оновлює сесію будинку", failed ? "позначка «не перевірено»" : "знайдені панелі стають перешкодою на даху (виклик roof-service)"],
+    ["браузер бачить, що результат готовий, і просить перерахунок", "POST /v1/layout – знову оркестрація: insights-api викликає solar-service"],
+  ];
+  $("flow").innerHTML = `<ol class="steps">${steps.map(([text, note], i) => {
+    const state = i + 1 < j.stage ? "done" : i + 1 === j.stage ? "now" : "";
+    return `<li class="${state}${failed && i === 2 && j.stage >= 4 ? " bad" : ""}">${text}<small>${note}</small></li>`; }).join("")}</ol>`;
+}
 
 // ---- the map: a real orthophoto with building outlines; every building has made-up coordinates for the mock API
 fetch("scene.json").then((r) => r.json()).then((scene) => {
@@ -110,8 +207,10 @@ async function api(method, path, body, quiet) {
   const started = performance.now();
   const reply = await fetch(path, { method, body: body && JSON.stringify(body),
                                     headers: { "X-API-Key": KEY, "Content-Type": "application/json" } });
-  const data = await reply.json();
-  if (!quiet || !reply.ok) note(`${method} ${path.split("?")[0]} → ${reply.status}  ${Math.round(performance.now() - started)} мс`);
+  const data = await reply.json(), ms = Math.round(performance.now() - started);
+  if (!quiet || !reply.ok) note(`${method} ${path.split("?")[0]} → ${reply.status}  ${ms} мс`);
+  if (reply.ok && data.meta && !path.startsWith("/v1/jobs") && !path.startsWith("/v1/system") && !quiet)
+    drawCalls(method, path.split("?")[0], reply.status, ms, data.meta);
   if (!reply.ok) throw data.error || { code: reply.status, message: "помилка запиту", service: "?" };
   return data;
 }
@@ -126,6 +225,8 @@ async function request(id, lat, lon) {
     const data = await api("GET", `/v1/insights?lat=${lat}&lon=${lon}`);
     if (selected === id) render(current = { id, ...data });
     mark(id, data.existingPv.status);
+    jobs[id] = { start: data.existingPv.status, jobId: data.existingPv.jobId, stage: 2 };
+    drawFlow();
     if (data.existingPv.status === "pending") follow(id, data.existingPv.jobId);
   } catch (error) { if (selected === id) fail(error); }
   api("GET", "/v1/system/discovery", null, true).then((found) => $("discovery").textContent =
@@ -136,11 +237,18 @@ async function request(id, lat, lon) {
 async function follow(id, jobId) {
   for (let last = "", tries = 0; tries < 200; tries++) {
     const job = await api("GET", `/v1/jobs/${jobId}`, null, true).catch(() => null);
+    const mine = jobs[id] && jobs[id].jobId === jobId ? jobs[id] : null;   // null once the building was clicked again
     if (job && job.status !== last) note(`будинок ${id || "–"}: завдання ${last = job.status}` + (job.worker ? `, воркер ${job.worker}` : ""));
+    if (job && mine) {
+      const stage = job.applied ? 5 : { requested: 2, running: 2, completed: 4, failed: 4 }[job.status];
+      Object.assign(mine, { stage: Math.max(mine.stage, stage), status: job.status, worker: job.worker || mine.worker });
+      if (selected === id) drawFlow();
+    }
     if (job && job.applied) {
-      const after = await api("POST", "/v1/layout", { buildingId: job.buildingId }, selected !== id).catch(() => null);
+      const after = await api("POST", "/v1/layout", { buildingId: job.buildingId }, true).catch(() => null);   // keeps the tree of the click
       if (after) mark(id, after.existingPv.status);
-      if (after && selected === id) render(current = { id, ...after });
+      if (after && mine) { mine.stage = 6; mine.count = after.existingPv.modulesCount || 0; }
+      if (after && selected === id) { render(current = { id, ...after }); drawFlow(); }
       return;
     }
     await new Promise((done) => setTimeout(done, 300));
@@ -169,11 +277,14 @@ function render(d) {
         <span>Скат ${f.index + 1}: <b>${fmt(f.usableAreaM2)}</b> з ${fmt(f.areaM2)} м² · нахил ${f.pitchDeg}° · азимут ${f.azimuthDeg}°</span>
         <button onclick="relayout({ addObstacles: [{ faceIndex: ${f.index}, areaM2: 5 }] })">+ перешкода 5 м²</button>
         <div class="bar"><i style="width: ${100 * f.usableAreaM2 / f.areaM2}%"></i></div></div>`).join("")}
-      <div class="muted">Перешкоди: ${roof.obstacles.map((o) => `скат ${o.faceIndex + 1} – ${o.areaM2} м² (${o.kind === "user" ? "правка" : "наявні панелі"})`).join("; ") || "немає"}</div></section>
-    <section><h2>Хто обслужив запит ${meta.requestId} · ${fmt(meta.elapsedMs)} мс</h2>
-      ${Object.entries(meta.servedBy).map(([name, host]) => `<span class="chip">${name} <span class="muted">@ ${host}</span></span>`).join("")}</section>`;
+      <div class="muted">Перешкоди: ${roof.obstacles.map((o) => `скат ${o.faceIndex + 1} – ${o.areaM2} м² (${o.kind === "user" ? "правка" : "наявні панелі"})`).join("; ") || "немає"}</div>
+      <div class="muted" style="margin-top: 8px">Кнопка «+ перешкода» або інша панель запускає перерахунок – подивіться в блоці 1,
+        що geodata-service цього разу не викликається: клімат уже відомий.</div></section>`;
 }
 function fail(error) {
+  $("calls").innerHTML = `Запит не виконано: <b>${error.service}</b> повернув помилку <code>${error.code}</code>, і кожен сервіс
+    ланцюжка передав її назад без змін – браузер бачить, хто саме відмовив.`;
+  $("flow").innerHTML = "Фонову перевірку не запущено: немає будинку.";
   $("result").innerHTML = `<section><h2>Запит не виконано</h2><span class="chip error">${error.code}</span>
     <div>${error.message}</div><div class="muted">відповів сервіс: ${error.service}</div></section>`;
 }
